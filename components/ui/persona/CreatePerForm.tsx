@@ -21,18 +21,29 @@ const formSchema = z.object({
   nombre: z.string().min(2, {
     message: "El nombre debe tener al menos 2 caracteres.",
   }),
+  apellidoPat: z.string().min(2, {
+    message: "El apellido debe tener al menos 2 caracteres.",
+  }),
+  apellidoMat: z.string().min(2, {
+    message: "El apellido debe tener al menos 2 caracteres.",
+  }),
 });
 
-export default function CreateSalaForm() {
+export default function CreatePerForm() {
   const router = useRouter();
 
   const {
-    register, 
+    register,
     handleSubmit,
     formState: { errors, isSubmitting },
     reset,
   } = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
+    defaultValues: {
+      nombre: "",
+      apellidoPat: "",
+      apellidoMat: "",
+    },
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
@@ -47,42 +58,70 @@ export default function CreateSalaForm() {
 
       reset();
       router.refresh();
-      toast.success("Sala agregada correctamente", {
+      toast.success("Persona agregada correctamente", {
         description: "Los cambios ya son visibles en la cartelera.",
       });
     } catch (error) {
       console.error(error);
       toast.error("Hubo un problema", {
-        description: "No se pudo agregar la sala. Intente de nuevo.",
+        description: "No se pudo agregar la Persona. Intente de nuevo.",
       });
     }
   }
 
   return (
     <div className="bg-white p-6 rounded-lg border shadow-sm mb-6 w-full max-w-md">
-      <h3 className="text-lg font-semibold mb-4">Nueva Sala</h3>
+      <h3 className="text-lg font-semibold mb-4">Nueva Persona</h3>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <Field>
-          <FieldLabel htmlFor="nombre">Nombre de la Sala</FieldLabel>
+          <FieldLabel htmlFor="nombre">Nombre</FieldLabel>
 
           <Input
             id="nombre"
-            placeholder="Ej. Sala Sor Juana Inés"
+            placeholder="Ej. Fernando"
             {...register("nombre")}
             className={
               errors.nombre ? "border-red-500 focus-visible:ring-red-500" : ""
             }
           />
-
-          <FieldDescription>
-            Este es el nombre público que aparecerá en el programa general.
-          </FieldDescription>
           {errors.nombre && <FieldError>{errors.nombre.message}</FieldError>}
         </Field>
 
+        <Field>
+          <FieldLabel htmlFor="nombre">Apellido Paterno</FieldLabel>
+
+          <Input
+            id="apellidoPat"
+            placeholder="Ej. Padilla"
+            {...register("apellidoPat")}
+            className={
+              errors.apellidoPat ? "border-red-500 focus-visible:ring-red-500" : ""
+            }
+          />
+          {errors.apellidoPat && <FieldError>{errors.apellidoPat.message}</FieldError>}
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="nombre">Apellido Materno</FieldLabel>
+
+          <Input
+            id="apellidoMat"
+            placeholder="Ej. Rivera"
+            {...register("apellidoMat")}
+            className={
+              errors.apellidoMat ? "border-red-500 focus-visible:ring-red-500" : ""
+            }
+          />
+
+          <FieldDescription>
+            Este es el nombre público del participante que aparecerá en el
+            programa general.
+          </FieldDescription>
+          {errors.apellidoMat && <FieldError>{errors.apellidoMat.message}</FieldError>}
+        </Field>
+
         <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? "Guardando..." : "Guardar Sala"}
+          {isSubmitting ? "Guardando..." : "Guardar Persona"}
         </Button>
       </form>
     </div>

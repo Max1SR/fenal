@@ -141,7 +141,7 @@ export default function Home() {
             Organizada por el Instituto Cultural de León
           </p>
 
-          <div className="pt-10">
+          <div className="pt-10 fgrid grid-cols-2 space-x-5">
             <Button
               size="lg"
               onClick={scrollToCartelera}
@@ -149,6 +149,12 @@ export default function Home() {
             >
               Ver Programación
               <ArrowRight className="ml-2 h-6 w-6" />
+            </Button>
+            <Button
+              size="lg"
+              className="rounded-full px-10 py-7 text-xl bg-white text-black hover:bg-purple-50 hover:scale-105 transition-all duration-300 shadow-[0_0_30px_rgba(255,255,255,0.3)] border border-white/50"
+            >
+              <a href="/admin/evento">Gestionar</a>
             </Button>
           </div>
         </div>

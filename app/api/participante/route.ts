@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
-import { query } from "@/lib/db"; 
+import { query } from "@/lib/db";
 
 export async function GET() {
   try {
     const persona = await query({
-      query:
-        "SELECT * FROM persona ORDER BY id_persona ASC",
+      query: "SELECT * FROM persona ORDER BY id_persona ASC",
       values: [],
     });
     return NextResponse.json(persona);
@@ -14,11 +13,10 @@ export async function GET() {
   }
 }
 
-
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { nombre} = body;
+    const { nombre, apellidoPat, apellidoMat } = body;
 
     if (!nombre) {
       return NextResponse.json(
@@ -27,15 +25,15 @@ export async function POST(request: Request) {
       );
     }
     const result: any = await query({
-      query: "INSERT INTO persona (nombre) VALUES (?)",
-      values: [nombre || null], 
+      query:
+        "INSERT INTO persona (nombre, apellidoPaterno, apellidoMaterno) VALUES (?, ?, ?)",
+      values: [nombre, apellidoPat, apellidoMat || null],
     });
 
     return NextResponse.json({
       message: "Persona creada con éxito",
       id: result.insertId,
     });
-
   } catch (error: any) {
     console.error("Error al crear persona:", error);
     return NextResponse.json(

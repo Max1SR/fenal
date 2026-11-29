@@ -73,7 +73,7 @@ export default async function EventosPage() {
   return (
     <main className="flex min-h-screen flex-col items-center p-5 px-10">
       <div className="w-full ">
-        <div className="flex justify-between items-center mb-5">
+        <div className="flex justify-between items-center mb-2">
           <h1 className="text-2xl font-bold">Gestión de Eventos</h1>
 
           <Dialog>

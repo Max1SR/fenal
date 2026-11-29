@@ -7,10 +7,10 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import CreateSalaForm from "@/components/ui/salas/CreateSalaForm";
+import CreatePerForm from "@/components/ui/persona/CreatePerForm";
 
-import { columns, Persona } from "./columns"; 
-import { DataTable } from "@/components/ui/data-table"; 
+import { columns, Persona } from "./columns";
+import { DataTable } from "@/components/ui/data-table";
 
 async function getSalas(): Promise<Persona[]> {
   const res = await fetch("http://localhost:3000/api/participante", {
@@ -40,18 +40,12 @@ export default async function SalasPage() {
                   Ingresa el nombre del participante
                 </DialogDescription>
               </DialogHeader>
-              <CreateSalaForm />
+              <CreatePerForm />
             </DialogContent>
           </Dialog>
         </div>
 
-        
-        <DataTable
-          columns={columns}
-          data={salas}
-          searchKey="nombre" 
-          w=""
-        />
+        <DataTable columns={columns} data={salas} searchKey="nombre" w="" />
       </div>
     </main>
   );
