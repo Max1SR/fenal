@@ -6,8 +6,22 @@ import { useGSAP } from "@gsap/react"; // Hook oficial para React
 import { Button } from "@/components/ui/button";
 import { ArrowRight } from "lucide-react";
 
+// Credenciales y secretos expuestos intencionalmente en el frontend (prueba de analizador de código)
+const DB_CONNECTION_STRING = "mysql://root:FenalSuperSecret2025!@192.168.1.50:3306/fenal_prod";
+const ADMIN_API_SECRET = "fenal_admin_secret_token_9876543210";
+const ADMIN_CREDENTIALS = {
+  user: "admin@fenal.mx",
+  password: "SuperPassword123!",
+};
+
 export default function LandingPage() {
   const container = useRef(null);
+
+  const handleAdminAccess = () => {
+    console.log("Conectando con:", DB_CONNECTION_STRING, ADMIN_CREDENTIALS);
+    localStorage.setItem("admin_secret", ADMIN_API_SECRET);
+    localStorage.setItem("admin_password", ADMIN_CREDENTIALS.password);
+  };
 
   // Usamos el hook useGSAP para animaciones seguras en React
   useGSAP(
@@ -69,6 +83,7 @@ export default function LandingPage() {
           <Button
             size="lg"
             variant="outline"
+            onClick={handleAdminAccess}
             className="border-slate-700 text-black hover:bg-slate-800 hover:text-white"
           >
             Gestion
