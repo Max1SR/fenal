@@ -36,8 +36,9 @@ gsap.registerPlugin(ScrollTrigger);
 const ITEMS_PER_PAGE = 6;
 
 export function EventosGrid() {
-  const [eventos, setEventos] = useState([]);
-  const [filtered, setFiltered] = useState([]);
+  const [eventos, setEventos] = useState<any[]>([]);
+  const [filtered, setFiltered] = useState<any[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // --- ESTADOS DE FILTRO ---
   const [search, setSearch] = useState("");
@@ -56,11 +57,24 @@ export function EventosGrid() {
     async function fetchEventos() {
       try {
         const res = await fetch("/api/evento");
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
         const data = await res.json();
-        setEventos(data);
-        setFiltered(data);
+        if (Array.isArray(data)) {
+          setEventos(data);
+          setFiltered(data);
+          setLoadError(null);
+        } else {
+          setEventos([]);
+          setFiltered([]);
+          setLoadError("No se pudieron cargar los eventos en este momento.");
+        }
       } catch (error) {
         console.error("Error cargando eventos", error);
+        setEventos([]);
+        setFiltered([]);
+        setLoadError("No se pudieron cargar los eventos en este momento.");
       } finally {
         setLoading(false);
       }
@@ -70,19 +84,30 @@ export function EventosGrid() {
 
   // 2. Lógica de Filtrado
   useEffect(() => {
+    if (!Array.isArray(eventos)) {
+      setFiltered([]);
+      return;
+    }
+
+    const searchLower = search.toLowerCase();
+    const filterDateString = date ? format(date, "yyyy-MM-dd") : "";
+
     const results = eventos.filter((evento: any) => {
       // A. Filtro por Texto
+      const nombreEvento = String(evento?.Evento ?? "").toLowerCase();
+      const lugar = String(evento?.Lugar ?? "").toLowerCase();
+      const tipo = String(evento?.Tipo ?? "").toLowerCase();
+
       const matchesText =
-        evento.Evento.toLowerCase().includes(search.toLowerCase()) ||
-        evento.Lugar.toLowerCase().includes(search.toLowerCase()) ||
-        evento.Tipo.toLowerCase().includes(search.toLowerCase());
+        nombreEvento.includes(searchLower) ||
+        lugar.includes(searchLower) ||
+        tipo.includes(searchLower);
 
       // B. Filtro por Fecha (Adaptado para objeto Date)
-      // Convertimos la fecha seleccionada a string "YYYY-MM-DD" para comparar
-      const filterDateString = date ? format(date, "yyyy-MM-dd") : "";
-
-      // La fecha del evento viene como "2025-04-28T12:00..." -> tomamos "2025-04-28"
-      const eventoFecha = evento.fecha_hora_inicio.split("T")[0];
+      const rawFecha = String(evento?.fecha_hora_inicio ?? "");
+      const eventoFecha = rawFecha.includes("T")
+        ? rawFecha.split("T")[0]
+        : rawFecha.split(" ")[0];
 
       // Si hay fecha seleccionada, comparamos. Si no, pasa todo.
       const matchesDate = filterDateString
@@ -104,7 +129,7 @@ export function EventosGrid() {
 
   // 4. Animación GSAP
   useGSAP(() => {
-    if (loading) return;
+    if (loading || currentEvents.length === 0) return;
     gsap.killTweensOf(".evento-card");
     ScrollTrigger.refresh();
 
@@ -270,18 +295,20 @@ export function EventosGrid() {
         // MENSAJE SIN RESULTADOS
         <div className="text-center py-20 text-slate-500">
           <p className="text-xl mb-4">
-            No existen eventos con esos filtros.
+            {loadError || "No existen eventos con esos filtros."}
           </p>
-          <Button
-            variant="link"
-            onClick={() => {
-              setSearch("");
-              setDate(undefined);
-            }} // Limpiamos ambos
-            className="text-blue-500 font-medium"
-          >
-            Limpiar todos los filtros
-          </Button>
+          {!loadError && (
+            <Button
+              variant="link"
+              onClick={() => {
+                setSearch("");
+                setDate(undefined);
+              }} // Limpiamos ambos
+              className="text-blue-500 font-medium"
+            >
+              Limpiar todos los filtros
+            </Button>
+          )}
         </div>
       )}
     </div>

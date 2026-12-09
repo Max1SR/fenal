@@ -15,54 +15,74 @@ import { DataTable } from "@/components/ui/data-table";
 
 import { query } from "@/lib/db";
 
+export const dynamic = "force-dynamic";
+
 async function getEventos(): Promise<Evento[]> {
-  const res = await fetch("http://localhost:3000/api/evento", {
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error("Falló la carga de eventos");
-  return res.json();
+  try {
+    const eventos = await query({
+      query: "SELECT * FROM Cartelera_Detallada ORDER BY id_evento ASC",
+      values: [],
+    });
+    return Array.isArray(eventos) ? (eventos as Evento[]) : [];
+  } catch (error) {
+    console.error("Error cargando eventos:", error);
+    return [];
+  }
 }
 
 async function getCatalogos() {
-  const [salas, tipos, clasificaciones, ciclos, expositores, personas] =
-    await Promise.all([
-      query({
-        query: "SELECT id_sala, nombre FROM Sala ORDER BY nombre",
-        values: [],
-      }),
-      query({
-        query: "SELECT id_tipo, nombre FROM Tipo_Evento ORDER BY nombre",
-        values: [],
-      }),
-      query({
-        query:
-          "SELECT id_clasificacion, rango AS nombre FROM Clasificacion ORDER BY rango",
+  try {
+    const [salas, tipos, clasificaciones, ciclos, expositores, personas] =
+      await Promise.all([
+        query({
+          query: "SELECT id_sala, nombre FROM Sala ORDER BY nombre",
+          values: [],
+        }),
+        query({
+          query: "SELECT id_tipo, nombre FROM Tipo_Evento ORDER BY nombre",
+          values: [],
+        }),
+        query({
+          query:
+            "SELECT id_clasificacion, rango AS nombre FROM Clasificacion ORDER BY rango",
+          values: [],
+        }),
+        query({
+          query: "SELECT id_ciclo, nombre FROM Ciclo ORDER BY nombre",
+          values: [],
+        }),
+        query({
+          query: "SELECT id_expositor, nombre FROM Expositor ORDER BY nombre",
+          values: [],
+        }),
+        query({
+          query:
+            "SELECT id_persona, nombre, apellidoPaterno FROM Persona ORDER BY nombre",
+          values: [],
+        }),
+      ]);
 
-        values: [],
-      }),
-      query({
-        query: "SELECT id_ciclo, nombre FROM Ciclo ORDER BY nombre",
-        values: [],
-      }),
-      query({
-        query: "SELECT id_expositor, nombre FROM Expositor ORDER BY nombre",
-        values: [],
-      }),
-      query({
-        query:
-          "SELECT id_persona, nombre, apellidoPaterno FROM Persona ORDER BY nombre",
-        values: [],
-      }),
-    ]);
-
-  return {
-    salas: salas as any[],
-    tipos: tipos as any[],
-    clasificaciones: clasificaciones as any[],
-    ciclos: ciclos as any[],
-    expositores: expositores as any[],
-    personas: personas as any[],
-  };
+    return {
+      salas: Array.isArray(salas) ? (salas as any[]) : [],
+      tipos: Array.isArray(tipos) ? (tipos as any[]) : [],
+      clasificaciones: Array.isArray(clasificaciones)
+        ? (clasificaciones as any[])
+        : [],
+      ciclos: Array.isArray(ciclos) ? (ciclos as any[]) : [],
+      expositores: Array.isArray(expositores) ? (expositores as any[]) : [],
+      personas: Array.isArray(personas) ? (personas as any[]) : [],
+    };
+  } catch (error) {
+    console.error("Error cargando catálogos:", error);
+    return {
+      salas: [],
+      tipos: [],
+      clasificaciones: [],
+      ciclos: [],
+      expositores: [],
+      personas: [],
+    };
+  }
 }
 
 export default async function EventosPage() {
