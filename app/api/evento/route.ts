@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { validateEventoDates } from "@/lib/evento-dates";
+import { formatDemoEventos, getDemoStore } from "@/lib/demo-store";
 
 // ==========================================
 // GET: Obtener todos los eventos
@@ -12,8 +13,8 @@ export async function GET() {
       values: [],
     });
     return NextResponse.json(eventos);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch {
+    return NextResponse.json(formatDemoEventos());
   }
 }
 
@@ -54,85 +55,110 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: dateError }, { status: 400 });
     }
 
-    // Validación de traslape de sala
-    if (id_sala && fecha_hora_fin) {
-      const overlapCheck: any = await query({
+    // Validación de traslape de sala + inserción (con fallback en memoria si no hay MySQL)
+    try {
+      if (id_sala && fecha_hora_fin) {
+        const overlapCheck: any = await query({
+          query: `
+              SELECT id_evento FROM Evento 
+              WHERE id_sala = ? 
+              AND (
+                  (fecha_hora_inicio < ? AND fecha_hora_fin > ?)
+              )
+          `,
+          values: [id_sala, fecha_hora_fin, fecha_hora_inicio],
+        });
+
+        if (Array.isArray(overlapCheck) && overlapCheck.length > 0) {
+          return NextResponse.json(
+            { message: "La sala ya está ocupada en ese horario." },
+            { status: 409 }
+          );
+        }
+      }
+
+      const result: any = await query({
         query: `
-            SELECT id_evento FROM Evento 
-            WHERE id_sala = ? 
-            AND (
-                (fecha_hora_inicio < ? AND fecha_hora_fin > ?)
-            )
+          INSERT INTO Evento (
+              titulo, descripcion, fecha_hora_inicio, fecha_hora_fin, 
+              id_sala, id_tipo, id_clasificacion, id_ciclo, 
+              id_expositor
+          ) 
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
-        values: [id_sala, fecha_hora_fin, fecha_hora_inicio],
+        values: [
+          titulo,
+          descripcion || null,
+          fecha_hora_inicio,
+          fecha_hora_fin || null,
+          id_sala || null,
+          id_tipo || null,
+          id_clasificacion || null,
+          id_ciclo || null,
+          id_expositor || null,
+        ],
       });
 
-      if (Array.isArray(overlapCheck) && overlapCheck.length > 0) {
+      const newEventId = result.insertId;
+
+      if (talentos_ids && Array.isArray(talentos_ids)) {
+        for (const item of talentos_ids) {
+          await query({
+            query:
+              "INSERT INTO Evento_Persona (id_evento, id_persona, rol) VALUES (?, ?, ?)",
+            values: [newEventId, item.id_persona, item.rol],
+          });
+        }
+      }
+
+      return NextResponse.json({
+        id: newEventId,
+        message: "Evento creado exitosamente",
+      });
+    } catch (dbError: any) {
+      if (
+        dbError?.code === "ER_NO_REFERENCED_ROW_2" ||
+        dbError?.message?.includes("foreign key")
+      ) {
         return NextResponse.json(
-          { message: "La sala ya está ocupada en ese horario." },
-          { status: 409 }
+          {
+            message:
+              "Error: Datos inválidos (Sala, Ciclo o Expositor no existe).",
+          },
+          { status: 400 }
         );
       }
-    }
 
-    // --- INSERTAR EVENTO (Guardando id_expositor directo) ---
-    const result: any = await query({
-      query: `
-        INSERT INTO Evento (
-            titulo, descripcion, fecha_hora_inicio, fecha_hora_fin, 
-            id_sala, id_tipo, id_clasificacion, id_ciclo, 
-            id_expositor -- <--- AQUÍ GUARDAMOS EL EXPOSITOR
-        ) 
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `,
-      values: [
+      // Fallback en memoria cuando no hay conexión a MySQL
+      const store = getDemoStore();
+      const nextId =
+        store.eventos.reduce((max, e) => Math.max(max, e.id_evento), 0) + 1;
+      store.eventos.push({
+        id_evento: nextId,
         titulo,
-        descripcion || null,
+        descripcion: descripcion || null,
         fecha_hora_inicio,
-        fecha_hora_fin || null,
-        id_sala || null,
-        id_tipo || null,
-        id_clasificacion || null,
-        id_ciclo || null,
-        id_expositor || null, // Guardamos el valor simple
-      ],
-    });
+        fecha_hora_fin: fecha_hora_fin || null,
+        id_sala: id_sala ? Number(id_sala) : null,
+        id_tipo: id_tipo ? Number(id_tipo) : null,
+        id_clasificacion: id_clasificacion ? Number(id_clasificacion) : null,
+        id_ciclo: id_ciclo ? Number(id_ciclo) : null,
+        id_expositor: id_expositor ? Number(id_expositor) : null,
+        talentos: Array.isArray(talentos_ids)
+          ? talentos_ids.map((t: any) => ({
+              id_persona: Number(t.id_persona),
+              rol: t.rol || "Participante",
+            }))
+          : [],
+      });
 
-    const newEventId = result.insertId;
-
-    // --- GUARDAR TALENTOS (Loop para la tabla intermedia) ---
-    // Esto se mantiene igual porque quieres muchos talentos por evento
-    if (talentos_ids && Array.isArray(talentos_ids)) {
-      for (const item of talentos_ids) {
-        // item = { id_persona: 1, rol: 'Autor' }
-        await query({
-          query:
-            "INSERT INTO Evento_Persona (id_evento, id_persona, rol) VALUES (?, ?, ?)",
-          values: [newEventId, item.id_persona, item.rol],
-        });
-      }
+      return NextResponse.json({
+        id: nextId,
+        message: "Evento creado exitosamente",
+      });
     }
-
-    return NextResponse.json({
-      id: newEventId,
-      message: "Evento creado exitosamente",
-    });
   } catch (error: any) {
     console.error("Error creando evento:", error);
-
-    if (
-      error.code === "ER_NO_REFERENCED_ROW_2" ||
-      error.message.includes("foreign key")
-    ) {
-      return NextResponse.json(
-        {
-          message:
-            "Error: Datos inválidos (Sala, Ciclo o Expositor no existe).",
-        },
-        { status: 400 }
-      );
-    }
-
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

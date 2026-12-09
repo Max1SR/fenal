@@ -1,16 +1,10 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
+import { getDemoStore, getTiposList } from "@/lib/demo-store";
 
 export async function GET() {
-  try {
-    const tipoEvento = await query({
-      query: "SELECT * FROM Tipo_Evento ORDER BY id_tipo ASC",
-      values: [],
-    });
-    return NextResponse.json(tipoEvento);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  const tipos = await getTiposList();
+  return NextResponse.json(tipos);
 }
 
 export async function POST(request: Request) {
@@ -25,16 +19,28 @@ export async function POST(request: Request) {
       );
     }
 
-    const result: any = await query({
-      query: "INSERT INTO Tipo_Evento (nombre) VALUES (?)",
-      values: [nombre],
-    });
+    try {
+      const result: any = await query({
+        query: "INSERT INTO Tipo_Evento (nombre) VALUES (?)",
+        values: [nombre],
+      });
 
-    return NextResponse.json({
-      id: result.insertId,
-      nombre: nombre,
-      message: "Tipo de evento creado exitosamente",
-    });
+      return NextResponse.json({
+        id: result.insertId,
+        nombre: nombre,
+        message: "Tipo de evento creado exitosamente",
+      });
+    } catch {
+      const store = getDemoStore();
+      const nextId =
+        store.tipos.reduce((max, t) => Math.max(max, t.id_tipo), 0) + 1;
+      store.tipos.push({ id_tipo: nextId, nombre });
+      return NextResponse.json({
+        id: nextId,
+        nombre,
+        message: "Tipo de evento creado exitosamente",
+      });
+    }
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

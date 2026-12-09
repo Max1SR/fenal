@@ -13,76 +13,45 @@ import CreateEventoForm from "@/components/ui/evento/CreateEventoForm";
 import { columns, Evento } from "./columns";
 import { DataTable } from "@/components/ui/data-table";
 
-import { query } from "@/lib/db";
+import {
+  getCiclosList,
+  getClasificacionesList,
+  getEventosList,
+  getExpositoresList,
+  getParticipantesList,
+  getSalasList,
+  getTiposList,
+} from "@/lib/demo-store";
 
 export const dynamic = "force-dynamic";
 
 async function getEventos(): Promise<Evento[]> {
-  try {
-    const eventos = await query({
-      query: "SELECT * FROM Cartelera_Detallada ORDER BY id_evento ASC",
-      values: [],
-    });
-    return Array.isArray(eventos) ? (eventos as Evento[]) : [];
-  } catch (error) {
-    console.error("Error cargando eventos:", error);
-    return [];
-  }
+  return (await getEventosList()) as Evento[];
 }
 
 async function getCatalogos() {
-  try {
-    const [salas, tipos, clasificaciones, ciclos, expositores, personas] =
-      await Promise.all([
-        query({
-          query: "SELECT id_sala, nombre FROM Sala ORDER BY nombre",
-          values: [],
-        }),
-        query({
-          query: "SELECT id_tipo, nombre FROM Tipo_Evento ORDER BY nombre",
-          values: [],
-        }),
-        query({
-          query:
-            "SELECT id_clasificacion, rango AS nombre FROM Clasificacion ORDER BY rango",
-          values: [],
-        }),
-        query({
-          query: "SELECT id_ciclo, nombre FROM Ciclo ORDER BY nombre",
-          values: [],
-        }),
-        query({
-          query: "SELECT id_expositor, nombre FROM Expositor ORDER BY nombre",
-          values: [],
-        }),
-        query({
-          query:
-            "SELECT id_persona, nombre, apellidoPaterno FROM Persona ORDER BY nombre",
-          values: [],
-        }),
-      ]);
+  const [salas, tipos, clasificaciones, ciclos, expositores, personas] =
+    await Promise.all([
+      getSalasList(),
+      getTiposList(),
+      getClasificacionesList(),
+      getCiclosList(),
+      getExpositoresList(),
+      getParticipantesList(),
+    ]);
 
-    return {
-      salas: Array.isArray(salas) ? (salas as any[]) : [],
-      tipos: Array.isArray(tipos) ? (tipos as any[]) : [],
-      clasificaciones: Array.isArray(clasificaciones)
-        ? (clasificaciones as any[])
-        : [],
-      ciclos: Array.isArray(ciclos) ? (ciclos as any[]) : [],
-      expositores: Array.isArray(expositores) ? (expositores as any[]) : [],
-      personas: Array.isArray(personas) ? (personas as any[]) : [],
-    };
-  } catch (error) {
-    console.error("Error cargando catálogos:", error);
-    return {
-      salas: [],
-      tipos: [],
-      clasificaciones: [],
-      ciclos: [],
-      expositores: [],
-      personas: [],
-    };
-  }
+  return {
+    salas,
+    tipos,
+    clasificaciones: clasificaciones.map((c) => ({
+      id_clasificacion: c.id_clasificacion,
+      nombre: c.rango,
+      rango: c.rango,
+    })),
+    ciclos,
+    expositores,
+    personas,
+  };
 }
 
 export default async function EventosPage() {

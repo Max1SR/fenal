@@ -11,13 +11,12 @@ import CreateSalaForm from "@/components/ui/clasificacion/CreateClasicForm";
 
 import { columns, Sala } from "./columns";
 import { DataTable } from "@/components/ui/data-table";
+import { getClasificacionesList } from "@/lib/demo-store";
+
+export const dynamic = "force-dynamic";
 
 async function getClasificacion(): Promise<Sala[]> {
-  const res = await fetch("http://localhost:3000/api/clasificacion", {
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error("Falló la carga");
-  return res.json();
+  return (await getClasificacionesList()) as Sala[];
 }
 
 export default async function ClasificacionPage() {

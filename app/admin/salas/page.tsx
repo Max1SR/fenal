@@ -12,13 +12,12 @@ import CreateSalaForm from "@/components/ui/salas/CreateSalaForm";
 // IMPORTAMOS LOS NUEVOS ARCHIVOS
 import { columns, Sala } from "./columns"; // Paso 1
 import { DataTable } from "@/components/ui/data-table"; // Paso 2
+import { getSalasList } from "@/lib/demo-store";
+
+export const dynamic = "force-dynamic";
 
 async function getSalas(): Promise<Sala[]> {
-  const res = await fetch("http://localhost:3000/api/salas", {
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error("Falló la carga");
-  return res.json();
+  return (await getSalasList()) as Sala[];
 }
 
 export default async function SalasPage() {

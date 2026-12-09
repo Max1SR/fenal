@@ -10,13 +10,12 @@ import { Button } from "@/components/ui/button";
 import CreateSalaForm from "@/components/ui/expositor/CreateExpoForm";
 import { columns, Expositor } from "./columns"; // Paso 1
 import { DataTable } from "@/components/ui/data-table"; // Paso 2
+import { getExpositoresList } from "@/lib/demo-store";
+
+export const dynamic = "force-dynamic";
 
 async function getExpos(): Promise<Expositor[]> {
-  const res = await fetch("http://localhost:3000/api/expositor", {
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error("Falló la carga");
-  return res.json();
+  return (await getExpositoresList()) as Expositor[];
 }
 
 export default async function ExpoPage() {

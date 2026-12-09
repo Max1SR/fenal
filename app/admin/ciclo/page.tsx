@@ -11,13 +11,12 @@ import CreateCicloForm from "@/components/ui/ciclo/CreateCicloForm";
 
 import { columns, Ciclo } from "./columns";
 import { DataTable } from "@/components/ui/data-table";
+import { getCiclosList } from "@/lib/demo-store";
+
+export const dynamic = "force-dynamic";
 
 async function getCiclo(): Promise<Ciclo[]> {
-  const res = await fetch("http://localhost:3000/api/ciclo", {
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error("Falló la carga");
-  return res.json();
+  return (await getCiclosList()) as Ciclo[];
 }
 
 export default async function CicloPage() {

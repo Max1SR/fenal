@@ -11,13 +11,12 @@ import CreatePerForm from "@/components/ui/persona/CreatePerForm";
 
 import { columns, Persona } from "./columns";
 import { DataTable } from "@/components/ui/data-table";
+import { getParticipantesList } from "@/lib/demo-store";
+
+export const dynamic = "force-dynamic";
 
 async function getSalas(): Promise<Persona[]> {
-  const res = await fetch("http://localhost:3000/api/participante", {
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error("Falló la carga");
-  return res.json();
+  return (await getParticipantesList()) as Persona[];
 }
 
 export default async function SalasPage() {

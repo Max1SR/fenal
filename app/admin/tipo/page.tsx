@@ -11,13 +11,12 @@ import CreateTipoForm from "@/components/ui/tipo/CreateTipoForm";
 
 import { columns, Tipo } from "./columns"; 
 import { DataTable } from "@/components/ui/data-table"; 
+import { getTiposList } from "@/lib/demo-store";
+
+export const dynamic = "force-dynamic";
 
 async function getTipo(): Promise<Tipo[]> {
-  const res = await fetch("http://localhost:3000/api/tipo", {
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error("Falló la carga");
-  return res.json();
+  return (await getTiposList()) as Tipo[];
 }
 
 export default async function TipoPage() {
