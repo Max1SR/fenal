@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
+import { validateEventoDates } from "@/lib/evento-dates";
 
 // ==========================================
 // GET: Obtener todos los eventos
@@ -48,17 +49,9 @@ export async function POST(request: Request) {
       );
     }
 
-    if (fecha_hora_fin) {
-      const inicio = new Date(fecha_hora_inicio);
-      const fin = new Date(fecha_hora_fin);
-      if (fin <= inicio) {
-        return NextResponse.json(
-          {
-            message: "La fecha de fin debe ser posterior a la fecha de inicio.",
-          },
-          { status: 400 }
-        );
-      }
+    const dateError = validateEventoDates(fecha_hora_inicio, fecha_hora_fin);
+    if (dateError) {
+      return NextResponse.json({ message: dateError }, { status: 400 });
     }
 
     // Validación de traslape de sala

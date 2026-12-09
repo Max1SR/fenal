@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
+import { validateEventoDates } from "@/lib/evento-dates";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -36,6 +37,11 @@ export async function PUT(request: Request, { params }: Props) {
         { message: "Falta título o inicio" },
         { status: 400 }
       );
+    }
+
+    const dateError = validateEventoDates(fecha_hora_inicio, fecha_hora_fin);
+    if (dateError) {
+      return NextResponse.json({ message: dateError }, { status: 400 });
     }
 
     // --- 2. LIMPIEZA DE FECHAS (CRÍTICO) ---

@@ -11,6 +11,11 @@ import { es } from "date-fns/locale";
 // Iconos
 import { CalendarIcon, Plus, X, User, Briefcase } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  getStartOfToday,
+  isPastCalendarDay,
+  parseValidCalendarDate,
+} from "@/lib/evento-dates";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,17 +43,64 @@ import {
 import { Field, FieldLabel, FieldError } from "@/components/ui/field";
 
 // 1. ESQUEMA
-const formSchema = z.object({
-  titulo: z.string().min(2, "El título es obligatorio."),
-  descripcion: z.string().optional(),
-  fecha_hora_inicio: z.string().min(1, "Inicio obligatorio."),
-  fecha_hora_fin: z.string().optional(),
-  id_sala: z.string().optional(),
-  id_tipo: z.string().optional(),
-  id_clasificacion: z.string().optional(),
-  id_ciclo: z.string().optional(),
-  id_expositor: z.string().optional(), // Campo simple
-});
+const formSchema = z
+  .object({
+    titulo: z.string().min(2, "El título es obligatorio."),
+    descripcion: z.string().optional(),
+    fecha_hora_inicio: z.string().min(1, "Inicio obligatorio."),
+    fecha_hora_fin: z.string().optional(),
+    id_sala: z.string().optional(),
+    id_tipo: z.string().optional(),
+    id_clasificacion: z.string().optional(),
+    id_ciclo: z.string().optional(),
+    id_expositor: z.string().optional(), // Campo simple
+  })
+  .superRefine((data, ctx) => {
+    const inicio = parseValidCalendarDate(data.fecha_hora_inicio);
+    if (!inicio) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["fecha_hora_inicio"],
+        message: "La fecha de inicio no es válida o está fuera de calendario.",
+      });
+      return;
+    }
+
+    if (isPastCalendarDay(inicio)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["fecha_hora_inicio"],
+        message:
+          "No se pueden registrar eventos en fechas anteriores al día de hoy.",
+      });
+    }
+
+    if (data.fecha_hora_fin && data.fecha_hora_fin.trim() !== "") {
+      const fin = parseValidCalendarDate(data.fecha_hora_fin);
+      if (!fin) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["fecha_hora_fin"],
+          message: "La fecha de fin no es válida o está fuera de calendario.",
+        });
+        return;
+      }
+
+      if (isPastCalendarDay(fin)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["fecha_hora_fin"],
+          message: "La fecha de fin no puede ser anterior al día de hoy.",
+        });
+      } else if (fin <= inicio) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["fecha_hora_fin"],
+          message: "La fecha de fin debe ser posterior a la fecha de inicio.",
+        });
+      }
+    }
+  });
 
 // Tipo para talentos
 type ItemTalento = { id: string; nombre: string; rol: string };
@@ -218,8 +270,18 @@ export default function UpdateEventoForm({
   };
 
   // --- LÓGICA DE FECHAS ---
+  const today = getStartOfToday();
+
+  const getMinEndDate = () => {
+    const startObj = getDateObject(fechaInicio);
+    if (!startObj) return today;
+    const startDay = new Date(startObj);
+    startDay.setHours(0, 0, 0, 0);
+    return startDay > today ? startDay : today;
+  };
+
   const handleDateSelect = (date: Date | undefined, fieldName: any) => {
-    if (!date) return;
+    if (!date || isPastCalendarDay(date)) return;
     const currentValue =
       fieldName === "fecha_hora_inicio" ? fechaInicio : fechaFin;
     const timePart =
@@ -289,14 +351,17 @@ export default function UpdateEventoForm({
         body: JSON.stringify(payload),
       });
 
-      if (!res.ok) throw new Error("Error al actualizar");
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.message || "Error al actualizar");
+      }
 
       router.refresh();
       onOpenChange(false);
       toast.success("Evento actualizado correctamente");
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
-      toast.error("Error al actualizar evento");
+      toast.error(error?.message || "Error al actualizar evento");
     }
   }
 
@@ -384,6 +449,7 @@ export default function UpdateEventoForm({
                         onSelect={(d) =>
                           handleDateSelect(d, "fecha_hora_inicio")
                         }
+                        disabled={{ before: today }}
                         initialFocus
                         locale={es}
                       />
@@ -397,6 +463,9 @@ export default function UpdateEventoForm({
                     />
                   </div>
                 </div>
+                {errors.fecha_hora_inicio && (
+                  <FieldError>{errors.fecha_hora_inicio.message}</FieldError>
+                )}
               </div>
               <div className="space-y-2 col-span-full">
                 <FieldLabel>Fin</FieldLabel>
@@ -425,6 +494,7 @@ export default function UpdateEventoForm({
                         mode="single"
                         selected={getDateObject(fechaFin)}
                         onSelect={(d) => handleDateSelect(d, "fecha_hora_fin")}
+                        disabled={{ before: getMinEndDate() }}
                         initialFocus
                         locale={es}
                       />
@@ -438,6 +508,9 @@ export default function UpdateEventoForm({
                     />
                   </div>
                 </div>
+                {errors.fecha_hora_fin && (
+                  <FieldError>{errors.fecha_hora_fin.message}</FieldError>
+                )}
               </div>
             </div>
 

@@ -10,6 +10,11 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { CalendarIcon, Plus, X, User, Briefcase } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  getStartOfToday,
+  isPastCalendarDay,
+  parseValidCalendarDate,
+} from "@/lib/evento-dates";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,17 +37,64 @@ import { Field, FieldLabel, FieldError } from "@/components/ui/field";
 
 // 1. ESQUEMA
 // Volvemos a incluir id_expositor aquí porque es un campo simple
-const formSchema = z.object({
-  titulo: z.string().min(2, "El título es obligatorio."),
-  descripcion: z.string().optional(),
-  fecha_hora_inicio: z.string().min(1, "La fecha de inicio es obligatoria."),
-  fecha_hora_fin: z.string().optional(),
-  id_sala: z.string().optional(),
-  id_tipo: z.string().optional(),
-  id_clasificacion: z.string().optional(),
-  id_ciclo: z.string().optional(),
-  id_expositor: z.string().optional(), // <--- CAMBIO: Vuelve a ser simple
-});
+const formSchema = z
+  .object({
+    titulo: z.string().min(2, "El título es obligatorio."),
+    descripcion: z.string().optional(),
+    fecha_hora_inicio: z.string().min(1, "La fecha de inicio es obligatoria."),
+    fecha_hora_fin: z.string().optional(),
+    id_sala: z.string().optional(),
+    id_tipo: z.string().optional(),
+    id_clasificacion: z.string().optional(),
+    id_ciclo: z.string().optional(),
+    id_expositor: z.string().optional(), // <--- CAMBIO: Vuelve a ser simple
+  })
+  .superRefine((data, ctx) => {
+    const inicio = parseValidCalendarDate(data.fecha_hora_inicio);
+    if (!inicio) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["fecha_hora_inicio"],
+        message: "La fecha de inicio no es válida o está fuera de calendario.",
+      });
+      return;
+    }
+
+    if (isPastCalendarDay(inicio)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["fecha_hora_inicio"],
+        message:
+          "No se pueden registrar eventos en fechas anteriores al día de hoy.",
+      });
+    }
+
+    if (data.fecha_hora_fin && data.fecha_hora_fin.trim() !== "") {
+      const fin = parseValidCalendarDate(data.fecha_hora_fin);
+      if (!fin) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["fecha_hora_fin"],
+          message: "La fecha de fin no es válida o está fuera de calendario.",
+        });
+        return;
+      }
+
+      if (isPastCalendarDay(fin)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["fecha_hora_fin"],
+          message: "La fecha de fin no puede ser anterior al día de hoy.",
+        });
+      } else if (fin <= inicio) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["fecha_hora_fin"],
+          message: "La fecha de fin debe ser posterior a la fecha de inicio.",
+        });
+      }
+    }
+  });
 
 // Tipo solo para talentos (porque expositor ya no necesita lista)
 type ItemTalento = { id: string; nombre: string; rol: string };
@@ -131,11 +183,21 @@ export default function CreateEventoForm({
   };
 
   // --- FECHAS ---
+  const today = getStartOfToday();
+
+  const getMinEndDate = () => {
+    const startObj = getDateObject(fechaInicio);
+    if (!startObj) return today;
+    const startDay = new Date(startObj);
+    startDay.setHours(0, 0, 0, 0);
+    return startDay > today ? startDay : today;
+  };
+
   const handleDateSelect = (
     date: Date | undefined,
     fieldName: "fecha_hora_inicio" | "fecha_hora_fin"
   ) => {
-    if (!date) return;
+    if (!date || isPastCalendarDay(date)) return;
     const currentValue =
       fieldName === "fecha_hora_inicio" ? fechaInicio : fechaFin;
     const timePart =
@@ -302,6 +364,7 @@ export default function CreateEventoForm({
                     mode="single"
                     selected={getDateObject(fechaInicio)}
                     onSelect={(d) => handleDateSelect(d, "fecha_hora_inicio")}
+                    disabled={{ before: today }}
                     initialFocus
                     locale={es}
                   />
@@ -344,6 +407,7 @@ export default function CreateEventoForm({
                     mode="single"
                     selected={getDateObject(fechaFin)}
                     onSelect={(d) => handleDateSelect(d, "fecha_hora_fin")}
+                    disabled={{ before: getMinEndDate() }}
                     initialFocus
                     locale={es}
                   />
@@ -357,6 +421,9 @@ export default function CreateEventoForm({
                 />
               </div>
             </div>
+            {errors.fecha_hora_fin && (
+              <FieldError>{errors.fecha_hora_fin.message}</FieldError>
+            )}
           </div>
         </div>
 
